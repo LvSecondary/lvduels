@@ -2,106 +2,160 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Duelo de Ecos v2</title>
+<title>Duelo de Ecos v5</title>
+
 <style>
 body{
-  background:linear-gradient(180deg,#0f2027,#203a43,#2c5364);
+  margin:0;
+  background:radial-gradient(circle at center,#0f2027,#203a43,#2c5364);
   font-family:Segoe UI;
   color:white;
+  overflow:hidden;
+  perspective:1200px;
+}
+
+h1{
+  text-align:center;
+  margin:10px;
+}
+
+#game{
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  transform-style:preserve-3d;
+  transition:transform 0.2s;
+}
+
+.zone{
+  padding:20px;
   text-align:center;
 }
-h1{margin:10px;}
-.area{margin:15px;}
+
 .board{
   display:flex;
   justify-content:center;
-  gap:12px;
-  flex-wrap:wrap;
+  gap:40px;
+  min-height:220px;
 }
+
 .card{
-  width:140px;
-  background:#1f2a38;
-  border-radius:10px;
-  padding:8px;
-  box-shadow:0 0 10px rgba(0,0,0,0.6);
-  cursor:pointer;
-  transition:0.2s;
+  width:180px;
+  height:260px;
+  border-radius:18px;
+  background:#1c2735;
+  position:relative;
+  box-shadow:0 15px 35px rgba(0,0,0,0.7);
+  overflow:hidden;
+  transition:transform .3s, box-shadow .3s;
+  animation:entry .5s ease;
+  transform-style:preserve-3d;
 }
-.card:hover{transform:scale(1.05);}
-.small{font-size:12px;color:#ccc;}
+
+@keyframes entry{
+  from{opacity:0; transform:translateY(40px) scale(0.8);}
+  to{opacity:1; transform:translateY(0) scale(1);}
+}
+
+.card:hover{
+  transform:translateY(-12px) rotateX(6deg);
+}
+
+.art{
+  height:150px;
+}
+
+.warrior{background:linear-gradient(135deg,#7f0000,#ff512f);}
+.guardian{background:linear-gradient(135deg,#0f2027,#2c5364);}
+.mystic{background:linear-gradient(135deg,#41295a,#2F0743);}
+
+.info{
+  padding:10px;
+  font-size:14px;
+}
+
+.stats{
+  position:absolute;
+  bottom:8px;
+  width:100%;
+  display:flex;
+  justify-content:space-between;
+  padding:0 12px;
+}
+
+.glowShield{
+  box-shadow:0 0 20px #4fc3f7,0 0 40px #4fc3f7;
+}
+
+.glowCharge{
+  box-shadow:0 0 20px #ff9800;
+}
+
 button{
-  padding:8px 16px;
+  padding:10px 20px;
   border:none;
   border-radius:8px;
   background:#4CAF50;
   color:white;
   cursor:pointer;
 }
-button:hover{background:#45a049;}
-.ecoSlot{
-  background:#444;
-  padding:5px;
-  border-radius:6px;
-  display:inline-block;
-}
 </style>
 </head>
+
 <body>
 
 <h1>Duelo de Ecos</h1>
 
-<div id="status"></div>
+<div id="game">
 
-<div class="area">
+<div class="zone">
 <h2>IA - Vida: <span id="aiLife"></span></h2>
 <div class="board" id="aiBoard"></div>
 </div>
 
-<hr>
+<div class="zone">
+Jugador Vida: <span id="playerLife"></span> |
+Energía: <span id="energy"></span> |
+Eco: <span id="ecoSlot"></span>
+</div>
 
-<div class="area">
-<h2>Jugador - Vida: <span id="playerLife"></span> | Energía: <span id="energy"></span></h2>
-Eco: <span class="ecoSlot" id="ecoSlot">Vacío</span>
+<div class="zone">
 <div class="board" id="playerBoard"></div>
 </div>
 
+<div class="zone">
 <h3>Mano</h3>
 <div class="board" id="hand"></div>
-
-<br>
 <button onclick="endTurn()">Terminar Turno</button>
+</div>
+
+</div>
 
 <script>
-let turn=1;
-let maxEnergy=1;
-let energy=1;
-let playerLife=15;
-let aiLife=15;
-let playerBoard=[];
-let aiBoard=[];
-let playerHand=[];
-let ecoCard=null;
-let ecoTurn=0;
+let turn=1,maxEnergy=1,energy=1;
+let playerLife=15,aiLife=15;
+let playerBoard=[],aiBoard=[],playerHand=[];
+let ecoCard=null,ecoTurn=0;
 const maxBoard=4;
 
 function createDeck(){
  return [
- {name:"Escudero",cost:1,atk:1,hp:2,taunt:true},
- {name:"Guardián",cost:2,atk:2,hp:3,taunt:true},
- {name:"Soldado",cost:2,atk:2,hp:2},
- {name:"Capitán",cost:3,atk:3,hp:3},
- {name:"Carga Rápida",cost:3,atk:3,hp:2,charge:true},
- {name:"Impacto",cost:2,spell:true,damage:2},
- {name:"Escudo Mágico",cost:1,spell:true,shield:true},
- {name:"Golpe Final",cost:4,spell:true,heroDamage:3}
+ {name:"Escudero",cost:1,atk:1,hp:2,taunt:true,type:"guardian"},
+ {name:"Guardián",cost:2,atk:2,hp:3,taunt:true,type:"guardian"},
+ {name:"Soldado",cost:2,atk:2,hp:2,type:"warrior"},
+ {name:"Capitán",cost:3,atk:3,hp:3,type:"warrior"},
+ {name:"Carga Rápida",cost:3,atk:3,hp:2,charge:true,type:"warrior"},
+ {name:"Impacto",cost:2,spell:true,damage:2,type:"mystic"},
+ {name:"Escudo Mágico",cost:1,spell:true,shield:true,type:"mystic"},
+ {name:"Golpe Final",cost:4,spell:true,heroDamage:3,type:"mystic"}
  ];
 }
 
 let playerDeck=createDeck();
 let aiDeck=createDeck();
 
-function clone(obj){return JSON.parse(JSON.stringify(obj));}
-
+function clone(o){return JSON.parse(JSON.stringify(o));}
 function draw(deck,hand){
  if(deck.length>0)
    hand.push(clone(deck[Math.floor(Math.random()*deck.length)]));
@@ -111,66 +165,55 @@ function render(){
  document.getElementById("playerLife").innerText=playerLife;
  document.getElementById("aiLife").innerText=aiLife;
  document.getElementById("energy").innerText=energy;
- document.getElementById("ecoSlot").innerText=ecoCard? ecoCard.name+" (Eco)": "Vacío";
+ document.getElementById("ecoSlot").innerText=ecoCard?ecoCard.name:"Vacío";
 
- let pb=document.getElementById("playerBoard");
- pb.innerHTML="";
- playerBoard.forEach((c,i)=>{
-   let div=document.createElement("div");
-   div.className="card";
-   div.innerHTML=cardText(c);
-   if(!c.exhausted)
-     div.onclick=()=>attack(i);
-   pb.appendChild(div);
- });
-
- let ab=document.getElementById("aiBoard");
- ab.innerHTML="";
- aiBoard.forEach(c=>{
-   let div=document.createElement("div");
-   div.className="card";
-   div.innerHTML=cardText(c);
-   ab.appendChild(div);
- });
+ renderBoard(playerBoard,"playerBoard",true);
+ renderBoard(aiBoard,"aiBoard",false);
 
  let handDiv=document.getElementById("hand");
  handDiv.innerHTML="";
  playerHand.forEach((c,i)=>{
-   let div=document.createElement("div");
-   div.className="card";
-   div.innerHTML=cardText(c)+"<div class='small'>Costo:"+c.cost+"</div>";
+   let div=createCard(c);
    div.onclick=()=>playCard(i);
    handDiv.appendChild(div);
  });
 }
 
-function cardText(c){
- let text="<b>"+c.name+"</b><br>";
- if(!c.spell)
-   text+=c.atk+"/"+c.hp+"<br>";
- if(c.taunt) text+="🛡 Provocar<br>";
- if(c.charge) text+="⚡ Carga<br>";
- if(c.shieldActive) text+="✨ Escudo<br>";
- if(c.spell){
-   if(c.damage) text+="Hace "+c.damage+" daño<br>";
-   if(c.heroDamage) text+="Hace "+c.heroDamage+" al héroe<br>";
-   if(c.shield) text+="Da Escudo<br>";
- }
- return text;
+function renderBoard(board,id,isPlayer){
+ let container=document.getElementById(id);
+ container.innerHTML="";
+ board.forEach((c,i)=>{
+   let div=createCard(c);
+   if(isPlayer && !c.exhausted)
+     div.onclick=()=>attack(i);
+   container.appendChild(div);
+ });
+}
+
+function createCard(c){
+ let div=document.createElement("div");
+ div.className="card "+(c.type||"");
+ if(c.shieldActive) div.classList.add("glowShield");
+ if(c.charge) div.classList.add("glowCharge");
+
+ div.innerHTML=`
+ <div class="art ${c.type||""}"></div>
+ <div class="info">
+ <b>${c.name}</b><br>
+ ${c.taunt?"🛡 Provocar<br>":""}
+ ${c.charge?"⚡ Carga<br>":""}
+ </div>
+ <div class="stats">
+ ${c.atk?`<span>⚔ ${c.atk}</span>`:""}
+ ${c.hp?`<span>❤ ${c.hp}</span>`:""}
+ </div>
+ `;
+ return div;
 }
 
 function playCard(i){
  let c=playerHand[i];
  if(c.cost>energy) return;
-
- if(confirm("¿Usar como Eco?")){
-   ecoCard=c;
-   ecoTurn=turn;
-   playerHand.splice(i,1);
-   render();
-   return;
- }
-
  energy-=c.cost;
  playerHand.splice(i,1);
  resolveCard(c,playerBoard,aiBoard,true);
@@ -180,8 +223,8 @@ function playCard(i){
 function resolveCard(c,myBoard,enemyBoard,isPlayer){
  if(c.spell){
    if(c.damage && enemyBoard.length>0){
-     applyDamage(enemyBoard[0],c.damage);
-     cleanBoard(enemyBoard);
+     let target=enemyBoard.sort((a,b)=>b.atk-a.atk)[0];
+     target.hp-=c.damage;
    }
    if(c.heroDamage){
      if(isPlayer) aiLife-=c.heroDamage;
@@ -193,18 +236,10 @@ function resolveCard(c,myBoard,enemyBoard,isPlayer){
  }else{
    if(myBoard.length<maxBoard){
      c.exhausted=!c.charge;
-     c.shieldActive=false;
      myBoard.push(c);
    }
  }
-}
-
-function applyDamage(target,amount){
- if(target.shieldActive){
-   target.shieldActive=false;
- }else{
-   target.hp-=amount;
- }
+ cleanBoard(enemyBoard);
 }
 
 function cleanBoard(board){
@@ -221,69 +256,52 @@ function attack(i){
  let target=taunts.length>0? taunts[0]: aiBoard[0];
 
  if(target){
-   applyDamage(target,attacker.atk);
-   applyDamage(attacker,target.atk);
-   cleanBoard(aiBoard);
-   cleanBoard(playerBoard);
+   target.hp-=attacker.atk;
+   attacker.hp-=target.atk;
  }else{
    aiLife-=attacker.atk;
  }
 
  attacker.exhausted=true;
+ cleanBoard(playerBoard);
+ cleanBoard(aiBoard);
  checkWin();
  render();
 }
 
 function aiTurn(){
- let aiEnergy=maxEnergy;
- draw(aiDeck,aiDeck);
-
- // ECO estratégico
- let playable=aiDeck.filter(c=>c.cost<=aiEnergy);
- if(playable.length>0){
-   let strong=playable.find(c=>c.heroDamage||c.taunt);
-   if(strong && Math.random()>0.5){
-     ecoCard=clone(strong);
-     ecoTurn=turn;
-   }else{
-     let c=clone(playable[0]);
-     aiEnergy-=c.cost;
-     resolveCard(c,aiBoard,playerBoard,false);
-   }
+ // lethal check
+ let totalDamage=aiBoard.reduce((sum,c)=>sum+c.atk,0);
+ if(totalDamage>=playerLife){
+   playerLife=0;
+   checkWin();
+   return;
  }
 
- // Ataques IA
+ // usar removal inteligente
+ let removal=aiDeck.find(c=>c.damage);
+ if(removal && playerBoard.length>0){
+   let target=playerBoard.sort((a,b)=>b.atk-a.atk)[0];
+   target.hp-=removal.damage;
+ }
+
  aiBoard.forEach(c=>{
    let taunts=playerBoard.filter(x=>x.taunt);
    let target=taunts.length>0? taunts[0]: playerBoard[0];
    if(target){
-     applyDamage(target,c.atk);
-     applyDamage(c,target.atk);
+     target.hp-=c.atk;
    }else{
      playerLife-=c.atk;
    }
  });
  cleanBoard(playerBoard);
- cleanBoard(aiBoard);
- checkWin();
 }
 
 function endTurn(){
- // Activar Eco jugador
- if(ecoCard && ecoTurn===turn){
-   if(energy>=ecoCard.cost-1){
-     energy-=ecoCard.cost-1;
-     resolveCard(ecoCard,playerBoard,aiBoard,true);
-   }
-   ecoCard=null;
- }
-
  turn++;
  maxEnergy=Math.min(5,turn);
  energy=maxEnergy;
-
  playerBoard.forEach(c=>c.exhausted=false);
-
  aiTurn();
  draw(playerDeck,playerHand);
  render();
@@ -293,6 +311,14 @@ function checkWin(){
  if(playerLife<=0){alert("Perdiste");location.reload();}
  if(aiLife<=0){alert("Ganaste");location.reload();}
 }
+
+// cámara parallax
+document.addEventListener("mousemove",(e)=>{
+ let x=(e.clientX/window.innerWidth-0.5)*10;
+ let y=(e.clientY/window.innerHeight-0.5)*10;
+ document.getElementById("game").style.transform=
+   `rotateY(${x}deg) rotateX(${-y}deg)`;
+});
 
 draw(playerDeck,playerHand);
 draw(playerDeck,playerHand);
